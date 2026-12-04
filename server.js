@@ -1,12 +1,14 @@
 const express = require('express');
 const app = express();
-const PORT = process.env.PORT || 3027;
+const PORT = process.env.PORT || 3031;
 
+// [FLUXO] Middleware para leitura e parsing de payloads JSON nas requisições
 app.use(express.json());
 
 // ==========================================
 // BANCO DE DADOS EM MEMÓRIA (4 CATEGORIAS / 12 PRODUTOS)
 // ==========================================
+// [FLUXO] Fonte de dados primária em memória (Categorias)
 let categorias = [
   { id: 1, nome: "Calçados", descricao: "Tênis de corrida, chuteiras e sapatilhas esportivas" },
   { id: 2, nome: "Vestuário", descricao: "Camisas de times, bermudas, regatas e agasalhos" },
@@ -14,6 +16,7 @@ let categorias = [
   { id: 4, nome: "Acessórios", descricao: "Mochilas, garrafas térmicas, meias e munhequeiras" }
 ];
 
+// [FLUXO] Fonte de dados primária em memória (Produtos Esportivos)
 let produtos = [
   // Categoria 1: Calçados
   { id: 1, nome: "Tênis Nike Air Zoom Pegasus 40", categoriaId: 1, preco: 599.90, quantidadeEstoque: 15, marca: "Nike", status: "DISPONIVEL" },
@@ -43,12 +46,16 @@ let proximoProdutoId = 13;
 // ROTAS: CATEGORIAS
 // ==========================================
 app.get('/api/categorias', (req, res) => {
+  // [FLUXO] Leitura e retorno de todas as categorias cadastradas
   return res.status(200).json(categorias);
 });
 
 app.get('/api/categorias/:id', (req, res) => {
+  // [FLUXO] Captura do parâmetro ID da URL e busca na base
   const id = parseInt(req.params.id);
   const categoria = categorias.find(c => c.id === id);
+
+  // [ERRO] Validação de existência do recurso (404 Not Found)
   if (!categoria) {
     return res.status(404).json({ mensagem: "Categoria não encontrada." });
   }
@@ -56,35 +63,54 @@ app.get('/api/categorias/:id', (req, res) => {
 });
 
 app.post('/api/categorias', (req, res) => {
+  // [FLUXO] Entrada de dados via corpo da requisição (req.body)
   const { nome, descricao } = req.body;
+
+  // [ERRO] Validação crítica de campos obrigatórios (400 Bad Request)
   if (!nome || !descricao) {
     return res.status(400).json({ mensagem: "Erro de Validação: Os campos 'nome' e 'descricao' são obrigatórios." });
   }
+
+  // [TRANSF] Estruturação do novo registro com incremento de ID
   const novaCategoria = { id: proximoCategoriaId++, nome, descricao };
   categorias.push(novaCategoria);
   return res.status(201).json(novaCategoria);
 });
 
 app.put('/api/categorias/:id', (req, res) => {
+  // [FLUXO] Leitura do ID na rota e localização do índice no array
   const id = parseInt(req.params.id);
   const index = categorias.findIndex(c => c.id === id);
+
+  // [ERRO] Falha caso a categoria não exista para substituição (404)
   if (index === -1) {
     return res.status(404).json({ mensagem: "Categoria não encontrada." });
   }
+
+  // [FLUXO] Extração dos novos dados enviados no req.body
   const { nome, descricao } = req.body;
+
+  // [ERRO] Validação de campos obrigatórios no payload (400)
   if (!nome || !descricao) {
     return res.status(400).json({ mensagem: "Erro de Validação: Os campos 'nome' e 'descricao' são obrigatórios." });
   }
+
+  // [TRANSF] Substituição completa do objeto da categoria
   categorias[index] = { id, nome, descricao };
   return res.status(200).json(categorias[index]);
 });
 
 app.patch('/api/categorias/:id', (req, res) => {
+  // [FLUXO] Busca da categoria pelo ID informado em req.params
   const id = parseInt(req.params.id);
   const categoria = categorias.find(c => c.id === id);
+
+  // [ERRO] Recurso inexistente para atualização parcial (404)
   if (!categoria) {
     return res.status(404).json({ mensagem: "Categoria não encontrada." });
   }
+
+  // [TRANSF] Atualização seletiva apenas dos campos enviados no req.body
   const { nome, descricao } = req.body;
   if (nome !== undefined) categoria.nome = nome;
   if (descricao !== undefined) categoria.descricao = descricao;
@@ -92,11 +118,16 @@ app.patch('/api/categorias/:id', (req, res) => {
 });
 
 app.delete('/api/categorias/:id', (req, res) => {
+  // [FLUXO] Leitura do ID da categoria para exclusão
   const id = parseInt(req.params.id);
   const index = categorias.findIndex(c => c.id === id);
+
+  // [ERRO] Bloqueio caso o ID não exista na base (404)
   if (index === -1) {
     return res.status(404).json({ mensagem: "Categoria não encontrada." });
   }
+
+  // [TRANSF] Remoção do registro da lista em memória
   categorias.splice(index, 1);
   return res.status(200).json({ mensagem: `Categoria com ID ${id} removida com sucesso.` });
 });
@@ -105,9 +136,11 @@ app.delete('/api/categorias/:id', (req, res) => {
 // ROTAS: PRODUTOS
 // ==========================================
 app.get('/api/produtos', (req, res) => {
+  // [FLUXO] Leitura da base de produtos e parâmetros de consulta (req.query)
   let resultado = [...produtos];
   const { categoriaId, status, marca, nome, precoMax } = req.query;
 
+  // [TRANSF] Filtragem e normalização de strings (toUpperCase / toLowerCase)
   if (categoriaId) {
     resultado = resultado.filter(p => p.categoriaId === parseInt(categoriaId));
   }
@@ -128,8 +161,11 @@ app.get('/api/produtos', (req, res) => {
 });
 
 app.get('/api/produtos/:id', (req, res) => {
+  // [FLUXO] Leitura do ID do produto via req.params
   const id = parseInt(req.params.id);
   const produto = produtos.find(p => p.id === id);
+
+  // [ERRO] Produto não localizado no catálogo (404)
   if (!produto) {
     return res.status(404).json({ mensagem: "Produto esportivo não encontrado." });
   }
@@ -137,21 +173,30 @@ app.get('/api/produtos/:id', (req, res) => {
 });
 
 app.post('/api/produtos', (req, res) => {
+  // [FLUXO] Ingestão dos dados do novo produto via req.body
   const { nome, categoriaId, preco, quantidadeEstoque, marca, status } = req.body;
+
+  // [ERRO] Validação de campos obrigatórios ausentes (400)
   if (!nome || categoriaId === undefined || preco === undefined || quantidadeEstoque === undefined || !marca) {
     return res.status(400).json({
       mensagem: "Erro de Validação: Os campos 'nome', 'categoriaId', 'preco', 'quantidadeEstoque' e 'marca' são obrigatórios."
     });
   }
+
+  // [ERRO] Regra de integridade: valores numéricos negativos (400)
   if (parseFloat(preco) < 0 || parseInt(quantidadeEstoque) < 0) {
     return res.status(400).json({
       mensagem: "Erro de Validação: Preço e quantidade em estoque não podem ser negativos."
     });
   }
+
+  // [ERRO] Validação de chave estrangeira: existência da categoriaId (400)
   const categoriaExiste = categorias.some(c => c.id === parseInt(categoriaId));
   if (!categoriaExiste) {
     return res.status(400).json({ mensagem: "Erro de Validação: A 'categoriaId' informada não existe no banco de dados." });
   }
+
+  // [TRANSF] Conversão de tipos (parseInt/parseFloat) e regra automática de status de estoque
   const novoProduto = {
     id: proximoProdutoId++,
     nome,
@@ -166,12 +211,19 @@ app.post('/api/produtos', (req, res) => {
 });
 
 app.put('/api/produtos/:id', (req, res) => {
+  // [FLUXO] Captura do ID na URL e localização do produto
   const id = parseInt(req.params.id);
   const index = produtos.findIndex(p => p.id === id);
+
+  // [ERRO] Produto inexistente para atualização completa (404)
   if (index === -1) {
     return res.status(404).json({ mensagem: "Produto esportivo não encontrado." });
   }
+
+  // [FLUXO] Leitura do payload completo em req.body
   const { nome, categoriaId, preco, quantidadeEstoque, marca, status } = req.body;
+
+  // [ERRO] Validação de obrigatoriedade e valores negativos (400)
   if (!nome || categoriaId === undefined || preco === undefined || quantidadeEstoque === undefined || !marca) {
     return res.status(400).json({
       mensagem: "Erro de Validação: Os campos 'nome', 'categoriaId', 'preco', 'quantidadeEstoque' e 'marca' são obrigatórios."
@@ -182,6 +234,8 @@ app.put('/api/produtos/:id', (req, res) => {
       mensagem: "Erro de Validação: Preço e quantidade em estoque não podem ser negativos."
     });
   }
+
+  // [TRANSF] Tipagem dos campos e cálculo automático de disponibilidade
   produtos[index] = {
     id,
     nome,
@@ -195,17 +249,25 @@ app.put('/api/produtos/:id', (req, res) => {
 });
 
 app.patch('/api/produtos/:id', (req, res) => {
+  // [FLUXO] Busca do produto pelo parâmetro ID
   const id = parseInt(req.params.id);
   const produto = produtos.find(p => p.id === id);
+
+  // [ERRO] Produto não encontrado na base (404)
   if (!produto) {
     return res.status(404).json({ mensagem: "Produto esportivo não encontrado." });
   }
+
   const { nome, categoriaId, preco, quantidadeEstoque, marca, status } = req.body;
+
+  // [ERRO] Bloqueio de valores negativos na atualização parcial (400)
   if ((preco !== undefined && parseFloat(preco) < 0) || (quantidadeEstoque !== undefined && parseInt(quantidadeEstoque) < 0)) {
     return res.status(400).json({
       mensagem: "Erro de Validação: Preço e quantidade em estoque não podem ser negativos."
     });
   }
+
+  // [TRANSF] Atualização parcial de campos e sincronização automática de status
   if (nome !== undefined) produto.nome = nome;
   if (categoriaId !== undefined) produto.categoriaId = parseInt(categoriaId);
   if (preco !== undefined) produto.preco = parseFloat(preco);
@@ -221,15 +283,21 @@ app.patch('/api/produtos/:id', (req, res) => {
 });
 
 app.delete('/api/produtos/:id', (req, res) => {
+  // [FLUXO] Leitura do ID para remoção do produto
   const id = parseInt(req.params.id);
   const index = produtos.findIndex(p => p.id === id);
+
+  // [ERRO] Falha caso o produto não exista no estoque (404)
   if (index === -1) {
     return res.status(404).json({ mensagem: "Produto esportivo não encontrado." });
   }
+
+  // [TRANSF] Exclusão do item do array em memória
   produtos.splice(index, 1);
   return res.status(200).json({ mensagem: `Produto com ID ${id} removido do estoque com sucesso.` });
 });
 
+// [FLUXO] Inicialização do servidor HTTP na porta configurada
 app.listen(PORT, () => {
   console.log(`[SERVIDORES] API RESTful de Artigos Esportivos rodando na porta ${PORT}`);
 });
